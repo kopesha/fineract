@@ -1,1 +1,4 @@
-export const LIBRARY = "@kopesha/fineract";
+export { createFineractClient, type FineractClient, type RequestOptions } from "./client.js";
+export { FineractError, type FineractFieldError } from "./errors.js";
+export { DATE_FORMAT, LOCALE, formatFineractDate } from "./dates.js";
+export type * from "./types.js";
