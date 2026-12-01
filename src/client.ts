@@ -1,12 +1,13 @@
 import { DATE_FORMAT, LOCALE, formatFineractDate } from "./dates.js";
 import { FineractError, type FineractFieldError } from "./errors.js";
-import { assertWebhookUrl, hookMatches, webhookBody } from "./hooks.js";
+import { assertWebhookUrl, explainUnreachable, hookMatches, webhookBody } from "./hooks.js";
 import type {
   Client,
   CommandResult,
   EnsureWebhookInput,
   EnsureWebhookResult,
   FineractConfig,
+  GlAccount,
   Hook,
   JournalEntry,
   JournalEntryFilter,
@@ -60,7 +61,7 @@ export function createFineractClient(cfg: FineractConfig) {
     return json as T;
   }
 
-  return {
+  const self = {
     /** escape hatch for endpoints this client does not wrap yet */
     request,
 
@@ -84,11 +85,11 @@ export function createFineractClient(cfg: FineractConfig) {
       assertWebhookUrl(input.url);
       const existing = (await request<Hook[]>("GET", "/hooks")).find((h) => h.displayName === input.displayName);
       if (!existing) {
-        const created = await request<{ resourceId: number }>("POST", "/hooks", { body: webhookBody(input) });
+        const created = await request<{ resourceId: number }>("POST", "/hooks", { body: webhookBody(input) }).catch(explainUnreachable(input.url));
         return { id: created.resourceId, created: true, updated: false };
       }
       if (hookMatches(existing, input)) return { id: existing.id, created: false, updated: false };
-      await request("PUT", `/hooks/${existing.id}`, { body: webhookBody(input) });
+      await request("PUT", `/hooks/${existing.id}`, { body: webhookBody(input) }).catch(explainUnreachable(input.url));
       return { id: existing.id, created: false, updated: true };
     },
 
@@ -110,10 +111,25 @@ export function createFineractClient(cfg: FineractConfig) {
     addLoanNote: (loanId: number, note: string) =>
       request<CommandResult>("POST", `/loans/${loanId}/notes`, { body: { note } }),
 
+    /** The GL account with this code, for settings that name an account by code rather than id. */
+    findGlAccountByCode: async (code: string): Promise<GlAccount | undefined> =>
+      (await request<GlAccount[]>("GET", "/glaccounts")).find((a) => a.glCode === code),
+
+    /** Every journal entry matching the filter, reading page after page. */
+    listAllJournalEntries: async (f: Omit<JournalEntryFilter, "offset" | "limit"> = {}, pageSize = 200) => {
+      const all: JournalEntry[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const page = await self.listJournalEntries({ ...f, offset, limit: pageSize });
+        all.push(...page.pageItems);
+        if (page.pageItems.length < pageSize || all.length >= page.totalFilteredRecords) return all;
+      }
+    },
+
     listJournalEntries: (f: JournalEntryFilter = {}) =>
       request<Page<JournalEntry>>("GET", "/journalentries", {
         query: {
           loanId: f.loanId,
+          glAccountId: f.glAccountId,
           transactionId: f.transactionId,
           fromDate: f.fromDate ? formatFineractDate(f.fromDate) : undefined,
           toDate: f.toDate ? formatFineractDate(f.toDate) : undefined,
@@ -124,6 +140,7 @@ export function createFineractClient(cfg: FineractConfig) {
         },
       }),
   };
+  return self;
 }
 
 export type FineractClient = ReturnType<typeof createFineractClient>;

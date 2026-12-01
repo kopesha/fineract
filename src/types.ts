@@ -63,22 +63,28 @@ export interface Client {
 
 export interface JournalEntry {
   id: number;
-  officeId: number;
+  officeId?: number;
   glAccountId: number;
   glAccountName?: string;
   glAccountCode?: string;
-  entryType: { id: number; code: string; value: string };
+  entryType: { id: number; code: string; value: "DEBIT" | "CREDIT" | string };
   amount: number;
+  /** "L12" for loan transaction 12, other letters for other kinds of transaction */
   transactionId: string;
-  loanTransactionId?: number;
+  /** which loan (or savings account) the entry belongs to */
+  entityType?: { id: number; code: string; value: string };
+  entityId?: number;
   currency: Currency;
   reversed?: boolean;
+  manualEntry?: boolean;
   // Fineract returns [y, m, d] unless a dateFormat is requested
   transactionDate: number[] | string;
 }
 
 export interface JournalEntryFilter {
   loanId?: number;
+  /** only entries on this GL account, the id not the code */
+  glAccountId?: number;
   transactionId?: string;
   fromDate?: string | Date;
   toDate?: string | Date;
@@ -156,4 +162,10 @@ export interface HookPayload {
     resourceExternalId?: string;
     changes?: Record<string, unknown>;
   };
+}
+
+export interface GlAccount {
+  id: number;
+  name: string;
+  glCode: string;
 }

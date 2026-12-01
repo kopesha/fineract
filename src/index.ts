@@ -6,5 +6,6 @@ export {
   disbursementIdFromHook,
   loanIdFromHook,
 } from "./hooks.js";
+export { loanTransactionIdOf } from "./journal.js";
 export { DATE_FORMAT, LOCALE, formatFineractDate } from "./dates.js";
 export type * from "./types.js";

@@ -1,3 +1,4 @@
+import { FineractError } from "./errors.js";
 import type { EnsureWebhookInput, Hook, HookEvent, HookPayload } from "./types.js";
 
 export const DEFAULT_WEBHOOK_EVENTS: HookEvent[] = ["APPROVE", "DISBURSE", "REPAYMENT", "WRITEOFF"].map((a) => ({
@@ -53,3 +54,20 @@ export function disbursementIdFromHook(payload: HookPayload | undefined): number
   return typeof id === "number" ? id : undefined;
 }
 
+
+/**
+ * Fineract sends a test request to the url while saving a hook and reports any network failure as the
+ * unhelpful "url.invalid". This turns that into what actually needs fixing.
+ */
+export function explainUnreachable(url: string) {
+  return (e: unknown): never => {
+    if (e instanceof FineractError && e.errors.some((f) => f.developerMessage?.includes("url.invalid"))) {
+      throw new Error(
+        `Fineract could not reach the webhook url ${url}. Fineract calls it while saving the hook, so the receiver ` +
+          "must already be running, and the address has to work from inside the Fineract container.",
+        { cause: e },
+      );
+    }
+    throw e;
+  };
+}
