@@ -2,6 +2,22 @@
   "name": "@kopesha/fineract",
   "version": "0.1.0",
   "description": "Typed client and webhook helpers for Apache Fineract 1.x",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kopesha/fineract.git"
+  },
+  "homepage": "https://github.com/kopesha/fineract#readme",
+  "bugs": {
+    "url": "https://github.com/kopesha/fineract/issues"
+  },
+  "keywords": [
+    "apache-fineract",
+    "fineract",
+    "microfinance",
+    "webhook",
+    "typescript"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -15,13 +31,16 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "README.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepare": "npm run build"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
