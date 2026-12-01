@@ -31,3 +31,32 @@ describe.skipIf(!base)("live fineract", () => {
     expect(Array.isArray(page.pageItems)).toBe(true);
   });
 });
+
+describe.skipIf(!base)("live webhooks", () => {
+  const name = `kopesha-live-${Date.now()}`;
+  const url = "http://host.docker.internal:3100/webhooks/fineract/live-test-secret/";
+
+  it("creates, leaves alone, updates and removes a webhook", async () => {
+    const c = createFineractClient({
+      baseUrl: base!,
+      tenant: process.env.FINERACT_TENANT ?? "default",
+      user: process.env.FINERACT_USER ?? "mifos",
+      password: process.env.FINERACT_PASSWORD ?? "password",
+    });
+    const first = await c.ensureWebhook({ displayName: name, url });
+    expect(first.created).toBe(true);
+    try {
+      expect(await c.ensureWebhook({ displayName: name, url })).toEqual({ id: first.id, created: false, updated: false });
+
+      const moved = await c.ensureWebhook({ displayName: name, url: url.replace("live-test-secret", "other-secret") });
+      expect(moved).toEqual({ id: first.id, created: false, updated: true });
+
+      const stored = (await c.listHooks()).find((h) => h.id === first.id);
+      expect(stored?.config.find((x) => x.fieldName === "Payload URL")?.fieldValue).toContain("other-secret");
+      expect(stored?.events).toHaveLength(4);
+    } finally {
+      await c.deleteHook(first.id);
+    }
+    expect((await c.listHooks()).some((h) => h.id === first.id)).toBe(false);
+  }, 30_000);
+});

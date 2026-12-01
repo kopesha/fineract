@@ -40,6 +40,17 @@ export interface Loan {
     totalOutstanding?: number;
     totalRepayment?: number;
   };
+  /** only present when asked for with associations: ["transactions"] */
+  transactions?: LoanTransaction[];
+}
+
+export interface LoanTransaction {
+  id: number;
+  type: { id: number; code: string; value: string; disbursement?: boolean; repayment?: boolean };
+  date: number[];
+  amount: number;
+  externalId?: string;
+  manuallyReversed?: boolean;
 }
 
 export interface Client {
@@ -97,4 +108,52 @@ export interface CommandResult {
   resourceExternalId?: string;
   subResourceId?: number;
   changes?: Record<string, unknown>;
+}
+
+export type WebhookAction = "APPROVE" | "DISBURSE" | "REPAYMENT" | "WRITEOFF";
+
+export interface HookEvent {
+  entityName: string;
+  actionName: string;
+}
+
+export interface Hook {
+  id: number;
+  name: string;
+  displayName: string;
+  isActive: boolean;
+  events: HookEvent[];
+  config: { fieldName: string; fieldValue: string }[];
+}
+
+export interface EnsureWebhookInput {
+  /** how we recognise our own hook on later runs */
+  displayName: string;
+  /** must end in a slash, Fineract uses it as a base url */
+  url: string;
+  events?: HookEvent[];
+}
+
+export interface EnsureWebhookResult {
+  id: number;
+  created: boolean;
+  updated: boolean;
+}
+
+/** What Fineract posts to a webhook. Fields beyond these exist, and some events leave out `response`. */
+export interface HookPayload {
+  entityName?: string;
+  actionName?: string;
+  clientId?: number;
+  officeId?: number;
+  request?: Record<string, unknown>;
+  response?: {
+    loanId?: number;
+    clientId?: number;
+    resourceId?: number;
+    /** for a disbursement this is the transaction id */
+    subResourceId?: number;
+    resourceExternalId?: string;
+    changes?: Record<string, unknown>;
+  };
 }

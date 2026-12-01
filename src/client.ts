@@ -1,9 +1,13 @@
 import { DATE_FORMAT, LOCALE, formatFineractDate } from "./dates.js";
 import { FineractError, type FineractFieldError } from "./errors.js";
+import { assertWebhookUrl, hookMatches, webhookBody } from "./hooks.js";
 import type {
   Client,
   CommandResult,
+  EnsureWebhookInput,
+  EnsureWebhookResult,
   FineractConfig,
+  Hook,
   JournalEntry,
   JournalEntryFilter,
   Loan,
@@ -60,7 +64,33 @@ export function createFineractClient(cfg: FineractConfig) {
     /** escape hatch for endpoints this client does not wrap yet */
     request,
 
-    getLoan: (id: number) => request<Loan>("GET", `/loans/${id}`),
+    getLoan: (id: number, opts: { associations?: string[] } = {}) =>
+      request<Loan>("GET", `/loans/${id}`, {
+        query: { associations: opts.associations?.length ? opts.associations.join(",") : undefined },
+      }),
+
+    /** First row of a datatable entry for one client or loan, or undefined when there is none. */
+    getDatatableRow: async <T = Record<string, unknown>>(table: string, entityId: number): Promise<T | undefined> => {
+      const rows = await request<T[] | undefined>("GET", `/datatables/${encodeURIComponent(table)}/${entityId}`);
+      return Array.isArray(rows) ? rows[0] : undefined;
+    },
+
+    listHooks: () => request<Hook[]>("GET", "/hooks"),
+
+    deleteHook: (id: number) => request<CommandResult>("DELETE", `/hooks/${id}`),
+
+    /** Creates the webhook, or fixes it if one with this display name already exists. Safe to run repeatedly. */
+    ensureWebhook: async (input: EnsureWebhookInput): Promise<EnsureWebhookResult> => {
+      assertWebhookUrl(input.url);
+      const existing = (await request<Hook[]>("GET", "/hooks")).find((h) => h.displayName === input.displayName);
+      if (!existing) {
+        const created = await request<{ resourceId: number }>("POST", "/hooks", { body: webhookBody(input) });
+        return { id: created.resourceId, created: true, updated: false };
+      }
+      if (hookMatches(existing, input)) return { id: existing.id, created: false, updated: false };
+      await request("PUT", `/hooks/${existing.id}`, { body: webhookBody(input) });
+      return { id: existing.id, created: false, updated: true };
+    },
 
     getClient: (id: number) => request<Client>("GET", `/clients/${id}`),
 
